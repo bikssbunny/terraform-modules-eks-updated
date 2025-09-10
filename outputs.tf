@@ -1,19 +1,14 @@
 output "cluster_endpoint" {
-  description = "EKS cluster endpoint (private)."
+  description = "The endpoint for your EKS Kubernetes API server."
   value       = module.eks.cluster_endpoint
 }
 
-output "cluster_certificate_authority_data" {
-  description = "Certificate authority data for the EKS cluster."
-  value       = module.eks.cluster_certificate_authority_data
-}
-
 output "kubeconfig_filename" {
-  description = "The filename of the generated kubeconfig file."
+  description = "The name of the generated kubeconfig file to use with kubectl."
   value       = module.eks.kubeconfig_filename
 }
 
 output "region" {
-  description = "AWS region of the cluster."
+  description = "The AWS region the cluster is deployed in."
   value       = var.aws_region
 }

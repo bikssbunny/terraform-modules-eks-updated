@@ -1,47 +1,44 @@
-# Create a launch template to customize the EKS nodes
-resource "aws_launch_template" "eks_nodes" {
+resource "aws_launch_template" "this" {
   name_prefix            = "${var.cluster_name}-lt"
   update_default_version = true
-
-  # We don't need to specify AMI, instance type, etc., here because the
-  # EKS node group will override them with its own settings.
-  # We only need to specify the security group we want to add.
   vpc_security_group_ids = [var.node_group_sg_id]
+
+  # Set key_name only if the variable is not an empty string.
+  # Otherwise, the argument is omitted (set to null).
+  key_name = var.ec2_ssh_key_name != "" ? var.ec2_ssh_key_name : null
 
   tag_specifications {
     resource_type = "instance"
-    tags = {
-      Name = "${var.cluster_name}-lt-instance"
-    }
+    tags          = merge(var.tags, { Name = "${var.cluster_name}-lt-instance" })
   }
 }
 
-# Create the EKS cluster control plane
 resource "aws_eks_cluster" "this" {
   name     = var.cluster_name
   version  = var.cluster_version
   role_arn = var.cluster_role_arn
 
+  enabled_cluster_log_types = var.enabled_cluster_log_types
+
   vpc_config {
     subnet_ids              = var.private_subnet_ids
-    endpoint_private_access = true
-    endpoint_public_access  = false
+    endpoint_private_access = var.endpoint_private_access
+    endpoint_public_access  = var.endpoint_public_access
+    public_access_cidrs     = []
   }
 
-  tags = { Name = var.cluster_name }
+  tags = var.tags
 }
 
-# Create the EKS managed node group using the launch template
-resource "aws_eks_node_group" "managed_nodes" {
+resource "aws_eks_node_group" "this" {
   cluster_name    = aws_eks_cluster.this.name
   node_group_name = "${var.cluster_name}-ng"
   node_role_arn   = var.node_group_role_arn
   subnet_ids      = var.private_subnet_ids
 
-  # Use the launch template created above
   launch_template {
-    id      = aws_launch_template.eks_nodes.id
-    version = aws_launch_template.eks_nodes.latest_version
+    id      = aws_launch_template.this.id
+    version = aws_launch_template.this.latest_version
   }
 
   scaling_config {
@@ -50,21 +47,18 @@ resource "aws_eks_node_group" "managed_nodes" {
     max_size     = var.node_group_max
   }
 
-  # These settings will be used by the launch template
   instance_types = var.node_group_instance_types
-  ami_type       = "AL2_x86_64"
-
-  tags = { Name = "${var.cluster_name}-managed-node" }
+  ami_type       = var.ami_type
+  tags           = merge(var.tags, { Name = "${var.cluster_name}-managed-node" })
 
   depends_on = [
     aws_eks_cluster.this,
-    aws_launch_template.eks_nodes
+    aws_launch_template.this
   ]
 }
 
-# Create the kubeconfig file for local access
 resource "local_file" "kubeconfig" {
-  content = templatefile("${path.module}/kubeconfig.tpl", {
+  content  = templatefile("${path.module}/kubeconfig.tpl", {
     cluster_name   = aws_eks_cluster.this.name
     cluster_endpoint = aws_eks_cluster.this.endpoint
     ca_data        = aws_eks_cluster.this.certificate_authority[0].data

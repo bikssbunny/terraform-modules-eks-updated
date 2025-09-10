@@ -1,40 +1,62 @@
-resource "aws_security_group" "eks_node_group" {
-  name        = "${var.cluster_name}-node-sg"
-  description = "Security group for EKS node group"
+resource "aws_security_group" "this" {
+  for_each = var.security_groups
+
+  name        = each.value.name
+  description = each.value.description
   vpc_id      = var.vpc_id
-
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  ingress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = [var.vpc_cidr_block]
-  }
-
-  tags = {
-    Name = "${var.cluster_name}-node-sg"
-  }
+  tags        = merge(var.tags, { Name = each.value.name })
 }
 
-resource "aws_security_group" "vpc_endpoints" {
-  name        = "${var.cluster_name}-vpc-endpoints-sg"
-  description = "Allow TLS traffic from within the VPC to the endpoints"
-  vpc_id      = var.vpc_id
+resource "aws_security_group_rule" "ingress" {
+  for_each = { for item in flatten([
+    for sg_key, sg_config in var.security_groups : [
+      for rule_key, rule_config in sg_config.ingress : {
+        key               = "${sg_key}-ingress-${rule_key}"
+        security_group_id = aws_security_group.this[sg_key].id
+        config            = rule_config
+      }
+    ]
+  ]) : item.key => item }
 
-  ingress {
-    from_port   = 443
-    to_port     = 443
-    protocol    = "tcp"
-    cidr_blocks = [var.vpc_cidr_block]
-  }
+  type              = "ingress"
+  security_group_id = each.value.security_group_id
+  description       = each.value.config.description
+  from_port         = each.value.config.from_port
+  to_port           = each.value.config.to_port
+  protocol          = each.value.config.protocol
 
-  tags = {
-    Name = "${var.cluster_name}-vpc-endpoints-sg"
-  }
+  # --- Start of Fix ---
+  # Only set 'self' to true if the config explicitly says so.
+  # Otherwise, this argument is omitted (set to null).
+  self = try(each.value.config.self, false) ? true : null
+
+  # Only set 'cidr_blocks' if 'self' is not true. This makes the arguments
+  # mutually exclusive, resolving the conflict.
+  cidr_blocks = try(each.value.config.self, false) ? null : each.value.config.cidr_blocks
+  # --- End of Fix ---
 }
+
+resource "aws_security_group_rule" "egress" {
+  for_each = { for item in flatten([
+    for sg_key, sg_config in var.security_groups : [
+      for rule_key, rule_config in sg_config.egress : {
+        key               = "${sg_key}-egress-${rule_key}"
+        security_group_id = aws_security_group.this[sg_key].id
+        config            = rule_config
+      }
+    ]
+  ]) : item.key => item }
+
+  type              = "egress"
+  security_group_id = each.value.security_group_id
+  description       = each.value.config.description
+  from_port         = each.value.config.from_port
+  to_port           = each.value.config.to_port
+  protocol          = each.value.config.protocol
+
+  # --- Start of Fix ---
+  self        = try(each.value.config.self, false) ? true : null
+  cidr_blocks = try(each.value.config.self, false) ? null : each.value.config.cidr_blocks
+  # --- End of Fix ---
+}
+

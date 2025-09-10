@@ -1,3 +1,3 @@
-variable "cluster_name" { type = string }
 variable "vpc_id" { type = string }
-variable "vpc_cidr_block" { type = string }
+variable "security_groups" { type = any }
+variable "tags" { type = map(string) }
