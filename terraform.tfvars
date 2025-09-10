@@ -8,6 +8,7 @@ tags = {
   Owner       = "souvik"
   Project     = "PrivateEKS"
 }
+ec2_ssh_key_name = "my-key-pair"
 
 #---------------------------------------------------
 # 2. VPC and Networking Settings
@@ -20,8 +21,13 @@ enable_dns_hostnames   = true
 enable_dns_support     = true
 
 #---------------------------------------------------
-# 3. Security Group Definitions
-# This map defines all security groups and their rules.
+# 3. Bastion Host Settings
+#---------------------------------------------------
+bastion_instance_type = "t3.micro"
+bastion_ingress_cidr = ["0.0.0.0/0"]
+
+#---------------------------------------------------
+# 4. Security Group Definitions
 #---------------------------------------------------
 security_groups = {
   node_group = {
@@ -42,7 +48,7 @@ security_groups = {
         to_port     = 443
         protocol    = "tcp"
         self        = false
-        cidr_blocks = ["10.10.0.0/16"] # VPC CIDR
+        cidr_blocks = ["10.10.0.0/16"]
       }
     ]
     egress = [
@@ -65,7 +71,24 @@ security_groups = {
         to_port     = 443
         protocol    = "tcp"
         self        = false
-        cidr_blocks = ["10.10.0.0/16"] # VPC CIDR
+        cidr_blocks = ["10.10.0.0/16"]
+      }
+    ]
+    egress = []
+  },
+  bastion = {
+    name        = "private-eks-cluster-souvik-bastion-sg"
+    description = "Security group for the Bastion Host"
+    ingress = [
+      {
+        # --- Start of Fix ---
+        description = "Allow SSH from user IP" # Removed the apostrophe
+        # --- End of Fix ---
+        from_port   = 22
+        to_port     = 22
+        protocol    = "tcp"
+        self        = false
+        cidr_blocks = ["0.0.0.0/0"]
       }
     ]
     egress = [
@@ -81,7 +104,7 @@ security_groups = {
 }
 
 #---------------------------------------------------
-# 4. VPC Endpoint Definitions
+# 5. VPC Endpoint Definitions
 #---------------------------------------------------
 vpc_endpoints = {
   s3_gateway = {
@@ -97,7 +120,7 @@ vpc_endpoints = {
 }
 
 #---------------------------------------------------
-# 5. EKS Cluster Settings
+# 6. EKS Cluster Settings
 #---------------------------------------------------
 cluster_version           = "1.28"
 endpoint_private_access   = true
@@ -105,12 +128,10 @@ endpoint_public_access    = false
 enabled_cluster_log_types = ["api", "audit", "authenticator"]
 
 #---------------------------------------------------
-# 6. EKS Node Group Settings
+# 7. EKS Node Group Settings
 #---------------------------------------------------
 node_group_instance_types = ["t2.medium"]
 node_group_desired        = 2
 node_group_min            = 1
 node_group_max            = 3
 ami_type                  = "AL2_x86_64"
-ec2_ssh_key_name          = "my-key-pair"
-

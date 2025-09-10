@@ -3,7 +3,6 @@ resource "aws_iam_role" "cluster" {
   assume_role_policy = data.aws_iam_policy_document.cluster_assume_role.json
   tags               = merge(var.tags, { Name = "${var.cluster_name}-cluster-role" })
 }
-
 data "aws_iam_policy_document" "cluster_assume_role" {
   statement {
     actions = ["sts:AssumeRole"]
@@ -13,7 +12,6 @@ data "aws_iam_policy_document" "cluster_assume_role" {
     }
   }
 }
-
 resource "aws_iam_role_policy_attachment" "cluster_AmazonEKSClusterPolicy" {
   role       = aws_iam_role.cluster.name
   policy_arn = "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy"
@@ -28,7 +26,6 @@ resource "aws_iam_role" "node_group" {
   assume_role_policy = data.aws_iam_policy_document.node_assume_role.json
   tags               = merge(var.tags, { Name = "${var.cluster_name}-nodegroup-role" })
 }
-
 data "aws_iam_policy_document" "node_assume_role" {
   statement {
     actions = ["sts:AssumeRole"]
@@ -38,7 +35,6 @@ data "aws_iam_policy_document" "node_assume_role" {
     }
   }
 }
-
 resource "aws_iam_role_policy_attachment" "node_AmazonEKSWorkerNodePolicy" {
   role       = aws_iam_role.node_group.name
   policy_arn = "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy"
@@ -55,4 +51,3 @@ resource "aws_iam_role_policy_attachment" "node_AmazonSSMManagedInstanceCore" {
   role       = aws_iam_role.node_group.name
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
-

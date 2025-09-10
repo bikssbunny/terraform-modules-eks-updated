@@ -59,4 +59,3 @@ resource "aws_security_group_rule" "egress" {
   cidr_blocks = try(each.value.config.self, false) ? null : each.value.config.cidr_blocks
   # --- End of Fix ---
 }
-

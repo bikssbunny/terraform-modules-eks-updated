@@ -3,8 +3,6 @@ resource "aws_launch_template" "this" {
   update_default_version = true
   vpc_security_group_ids = [var.node_group_sg_id]
 
-  # Set key_name only if the variable is not an empty string.
-  # Otherwise, the argument is omitted (set to null).
   key_name = var.ec2_ssh_key_name != "" ? var.ec2_ssh_key_name : null
 
   tag_specifications {

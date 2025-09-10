@@ -2,7 +2,6 @@ provider "aws" {
   region = var.aws_region
 }
 
-# 1. Create Networking
 module "vpc" {
   source = "./modules/vpc"
 
@@ -16,16 +15,14 @@ module "vpc" {
   tags                  = var.tags
 }
 
-# 2. Create Security Groups
 module "security_groups" {
   source = "./modules/security_groups"
 
   vpc_id          = module.vpc.vpc_id
-  security_groups = var.security_groups
+  security_groups = var.security_groups # Pass the entire map of SG definitions
   tags            = var.tags
 }
 
-# 3. Create VPC Endpoints for private connectivity
 module "vpc_endpoints" {
   source = "./modules/vpc_endpoints"
 
@@ -39,7 +36,6 @@ module "vpc_endpoints" {
   tags                   = var.tags
 }
 
-# 4. Create IAM Roles
 module "iam" {
   source = "./modules/iam"
 
@@ -47,7 +43,17 @@ module "iam" {
   tags         = var.tags
 }
 
-# 5. Create the EKS cluster and node group
+module "bastion" {
+  source = "./modules/bastion"
+
+  cluster_name     = var.cluster_name
+  public_subnet_id = module.vpc.public_subnet_ids[0]
+  bastion_sg_id    = module.security_groups.security_group_ids["bastion"]
+  instance_type    = var.bastion_instance_type
+  ec2_ssh_key_name = var.ec2_ssh_key_name
+  tags             = var.tags
+}
+
 module "eks" {
   source = "./modules/eks"
 
